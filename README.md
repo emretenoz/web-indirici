@@ -14,8 +14,8 @@ En son sürümü **[Releases](https://github.com/emretenoz/yt-indirici/releases/
 
 | Sistem | Dosya |
 |---|---|
-| 🍎 Mac | `YT-Indirici-Mac-vX.Y.Z.zip` |
-| 🪟 Windows | `YT-Indirici-Windows-vX.Y.Z.zip` |
+| 🍎 Mac | `Web-Indirici-Mac-vX.Y.Z.zip` |
+| 🪟 Windows | `Web-Indirici-Windows-vX.Y.Z.zip` |
 
 ## Özellikler
 
