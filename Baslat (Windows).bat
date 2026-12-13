@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-rem YT İndirici — Windows çalıştırıcı. Normalde "YT İndirici.vbs" bunu gizli çalıştırır.
+rem Web İndirici — Windows çalıştırıcı. Normalde "Web İndirici.vbs" bunu gizli çalıştırır.
 cd /d "%~dp0"
 set "PATH=%USERPROFILE%\.local\bin;%PATH%"
 where uv >nul 2>nul

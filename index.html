@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>YT İndirici</title>
+<title>Web İndirici</title>
 <style>
   :root {
     --bg: #f6f6f4; --card: #ffffff; --text: #1c1c1c; --muted: #6b6b6b; --line: #e3e3df;
@@ -57,15 +57,15 @@
 <body>
 <main>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-    <h1>YT İndirici</h1>
+    <h1>Web İndirici</h1>
     <button id="quit" class="ghost" title="Uygulamayı arka planda kapatır">Uygulamayı kapat</button>
   </div>
-  <p class="sub">YouTube videosunu MP3 veya MP4 olarak indir — tamamını ya da istediğin bir kısmını.</p>
+  <p class="sub">YouTube veya TikTok videosunu MP3 veya MP4 olarak indir — tamamını ya da istediğin bir kısmını.</p>
 
   <div class="card">
-    <label for="url">YouTube bağlantısı</label>
+    <label for="url">YouTube veya TikTok bağlantısı</label>
     <div class="row">
-      <input id="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
+      <input id="url" placeholder="https://www.youtube.com/watch?v=… ya da https://www.tiktok.com/…" autocomplete="off">
       <button id="fetch" style="flex:0 0 auto">Getir</button>
     </div>
     <div id="fetchStatus" class="status hint"></div>
@@ -111,7 +111,7 @@
           <div class="row"><input id="end" placeholder="0:10"><button class="ghost" data-set="end" style="flex:0 0 auto">Şu an</button></div>
         </div>
       </div>
-      <div class="hint">Örnek: <b>1:23</b>, <b>83</b> veya <b>1:02:03</b>. Videoyu yukarıda oynatıp “Şu an”a basarak da seçebilirsin.</div>
+      <div class="hint">Örnek: <b>1:23</b>, <b>83</b> veya <b>1:02:03</b>. <span id="nowHint">Videoyu yukarıda oynatıp “Şu an”a basarak da seçebilirsin.</span></div>
     </div>
 
     <button id="go">İndir</button>
@@ -151,9 +151,11 @@ function seg(el, cb) {
 function fillQuality() {
   const q = $("quality");
   q.innerHTML = "";
+  const heights = info && info.source === "tiktok" ? [] // TikTok'ta yalnızca "En iyi"
+    : [2160, 1440, 1080, 720, 480, 360].filter(h => !info || info.heights.some(x => x >= h));
   const opts = fmt === "mp3"
     ? [["320", "320 kbps (en iyi)"], ["192", "192 kbps"], ["128", "128 kbps (küçük dosya)"]]
-    : [["best", "En iyi"], ...[2160, 1440, 1080, 720, 480, 360].filter(h => !info || info.heights.some(x => x >= h)).map(h => [String(h), h + "p"])];
+    : [["best", "En iyi"], ...heights.map(h => [String(h), h + "p"])];
   opts.forEach(([v, t]) => q.add(new Option(t, v)));
   if (fmt === "mp3") q.value = "192";
 }
@@ -166,6 +168,13 @@ async function api(path, body) {
   const j = await r.json();
   if (!r.ok || j.error) throw new Error(j.error || "Hata");
   return j;
+}
+
+// Oynatıcı ve "Şu an" düğmeleri yalnızca YouTube'da var.
+function showPlayer(on) {
+  document.querySelector(".player").classList.toggle("hidden", !on);
+  document.querySelectorAll("[data-set], #nowHint").forEach(el => el.classList.toggle("hidden", !on));
+  if (!on && player && player.pauseVideo) player.pauseVideo();
 }
 
 // YouTube oynatıcı (saniye seçmek için)
@@ -195,7 +204,9 @@ $("fetch").addEventListener("click", async () => {
     fillQuality();
     $("opts").classList.remove("hidden"); $("progress").classList.add("hidden");
     $("fetchStatus").textContent = "";
-    const id = videoId(url); if (id) loadPlayer(id);
+    const id = info.source === "youtube" ? videoId(url) : null;
+    showPlayer(info.source === "youtube");
+    if (id) loadPlayer(id);
   } catch (e) { $("fetchStatus").className = "status err"; $("fetchStatus").textContent = e.message; }
   $("fetch").disabled = false;
 });
@@ -215,9 +226,9 @@ $("go").addEventListener("click", async () => {
 });
 
 $("quit").addEventListener("click", async () => {
-  if (!confirm("Uygulama kapatılsın mı? Tekrar açmak için YT İndirici'ye çift tıklaman yeterli.")) return;
+  if (!confirm("Uygulama kapatılsın mı? Tekrar açmak için Web İndirici'ye çift tıklaman yeterli.")) return;
   try { await fetch("/api/quit", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); } catch {}
-  document.querySelector("main").innerHTML = "<h1>YT İndirici kapatıldı</h1><p class='sub'>Bu sekmeyi kapatabilirsin. Tekrar açmak için YT İndirici'ye çift tıkla.</p>";
+  document.querySelector("main").innerHTML = "<h1>Web İndirici kapatıldı</h1><p class='sub'>Bu sekmeyi kapatabilirsin. Tekrar açmak için Web İndirici'ye çift tıkla.</p>";
 });
 
 function setStatus(t, cls = "") { $("dlStatus").className = "status " + cls; $("dlStatus").textContent = t; }

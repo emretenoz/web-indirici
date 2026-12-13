@@ -1,4 +1,4 @@
-"""YT İndirici — YouTube videolarını MP3/MP4 olarak (tamamını veya bir kısmını) indiren yerel web uygulaması.
+"""Web İndirici — YouTube ve TikTok videolarını MP3/MP4 olarak (tamamını veya bir kısmını) indiren yerel web uygulaması.
 
 Sadece bu bilgisayarda çalışır. ayarlar.json'da alan adı (ör. indir.siten.com) tanımlıysa o adresten açılır.
 Kişisel kullanım içindir.
@@ -87,6 +87,11 @@ def parse_time(value):
     return total
 
 
+def is_tiktok(url):
+    host = urlsplit(url if "//" in url else "//" + url).hostname or ""
+    return host == "tiktok.com" or host.endswith(".tiktok.com")
+
+
 def base_opts():
     opts = {"quiet": True, "no_warnings": True, "noplaylist": True, "windowsfilenames": True}
     if FFMPEG:
@@ -104,6 +109,7 @@ def get_info(url):
         "duration": info.get("duration"),
         "thumbnail": info.get("thumbnail"),
         "heights": heights,
+        "source": "tiktok" if is_tiktok(url) else "youtube",
     }
 
 
@@ -134,9 +140,16 @@ def run_job(job_id, url, fmt, quality, start, end):
     })
 
     if fmt == "mp3":
-        opts["format"] = "bestaudio/best"
+        # TikTok'un ayrı "audio" kaydı paylaşıma eklenen müzik; videonun kendi sesi için videolu biçimi al.
+        opts["format"] = "b" if is_tiktok(url) else "bestaudio/best"
         opts["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3",
                                    "preferredquality": str(quality or "192")}]
+    elif is_tiktok(url):
+        # Dikey videolarda "720p" gibi sınırlar yanıltıcı: en iyisini al, her oynatıcıda açılan H.264'ü tercih et.
+        opts["format"] = "b"
+        opts["format_sort"] = ["vcodec:h264"]
+        opts["merge_output_format"] = "mp4"
+        opts["postprocessors"] = [{"key": "FFmpegVideoRemuxer", "preferedformat": "mp4"}]
     else:
         h = f"[height<={int(quality)}]" if quality and str(quality).isdigit() else ""
         # Önce mp4 uyumlu (h264/aac) akışlar, yoksa en iyisi; sonuç her durumda mp4.
@@ -333,7 +346,7 @@ def main():
             print("Uygun bir port açılamadı.")
         return
     url = make_url(server.server_address[1])
-    print(f"YT İndirici çalışıyor: {url}")
+    print(f"Web İndirici çalışıyor: {url}")
     print(f"Dosyalar ayrıca buraya kaydedilir: {DOWNLOADS}")
     print("Kapatmak için sayfadaki 'Uygulamayı kapat' düğmesini kullanın (veya Ctrl+C).")
     if not os.environ.get("NO_BROWSER"):

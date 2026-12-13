@@ -22,7 +22,7 @@ if not m:
 ind = m.group(1)
 block = (
     f'{ind}if (pathname === "/ytindir" || pathname === "/ytindir/") {{\n'
-    f'{ind}  // YT İndirici kullanıcının kendi bilgisayarında çalışır; ytindir.etenoz.com DNS\'te 127.0.0.1\'e işaret eder.\n'
+    f'{ind}  // Web İndirici kullanıcının kendi bilgisayarında çalışır; ytindir.etenoz.com DNS\'te 127.0.0.1\'e işaret eder.\n'
     f'{ind}  res.writeHead(302, {{ location: "http://ytindir.etenoz.com/", "cache-control": "no-store" }});\n'
     f'{ind}  return res.end();\n'
     f'{ind}}}\n'

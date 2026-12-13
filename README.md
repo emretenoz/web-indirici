@@ -1,11 +1,11 @@
-# YT İndirici
+# Web İndirici
 
-YouTube videolarını **MP4** ya da **MP3** olarak indiren, kendi bilgisayarında çalışan küçük bir uygulama. İster videonun tamamını, ister sadece bir kısmını indirebilirsin (örneğin 1:20–1:35 arası).
+YouTube ve TikTok videolarını **MP4** ya da **MP3** olarak indiren, kendi bilgisayarında çalışan küçük bir uygulama. İster videonun tamamını, ister sadece bir kısmını indirebilirsin (örneğin 1:20–1:35 arası).
 
 Mac'te de Windows'ta da çalışır. Arayüzü tarayıcıda açılır ama bütün işlem senin bilgisayarında olur. Reklam yok, takip yok, hesap yok.
 
 <p align="center">
-  <img src="docs/ekran-goruntusu.jpg" alt="YT İndirici arayüzü: video önizlemesi, biçim, kalite ve kısım seçimi" width="480">
+  <img src="docs/ekran-goruntusu.jpg" alt="Web İndirici arayüzü: video önizlemesi, biçim, kalite ve kısım seçimi" width="480">
 </p>
 
 ## İndir
@@ -21,6 +21,7 @@ En son sürümü **[Releases](https://github.com/emretenoz/yt-indirici/releases/
 
 - **MP4:** En iyi kalite, 2160p, 1440p, 1080p, 720p, 480p veya 360p. Seçenekler videonun desteklediği kalitelere göre listelenir.
 - **MP3:** 320, 192 veya 128 kbps.
+- **TikTok:** MP4'te tek seçenek "En iyi"dir. Sayfada oynatıcı yoktur; kısım indirmek için zamanı elle yaz. Gizli hesapların videoları indirilemez.
 - **Belirli kısmı indirme:** Başlangıç ve bitişi saniyesi saniyesine seçebilirsin. Zamanı `1:23`, `83` ya da `1:02:03` gibi yazabilir veya videoyu sayfada oynatıp **Şu an** düğmesine basabilirsin.
 - **Pencere açılmaz:** Çift tıklayınca sadece tarayıcı açılır. Kapatmak için sayfadaki **Uygulamayı kapat** düğmesi var.
 - **Kendiliğinden güncellenir:** Her açılışta yt-dlp güncellenir. YouTube bir değişiklik yaptığında genelde uygulamayı yeniden açmak yeterli olur.
@@ -28,10 +29,10 @@ En son sürümü **[Releases](https://github.com/emretenoz/yt-indirici/releases/
 
 ## Kurulum
 
-1. Sisteminin zip dosyasını indir ve aç. Çıkan **YT İndirici** klasörünü istediğin bir yere koy, örneğin Belgeler.
+1. Sisteminin zip dosyasını indir ve aç. Çıkan **Web İndirici** klasörünü istediğin bir yere koy, örneğin Belgeler.
 2. Uygulamayı aç:
-   - **Mac:** `YT İndirici` uygulamasına çift tıkla. İstersen Dock'a sürükleyebilirsin.
-   - **Windows:** `YT İndirici.vbs` dosyasına çift tıkla. İstersen sağ tık → **Kısayol oluştur** ile masaüstüne kısayol koyabilirsin.
+   - **Mac:** `Web İndirici` uygulamasına çift tıkla. İstersen Dock'a sürükleyebilirsin.
+   - **Windows:** `Web İndirici.vbs` dosyasına çift tıkla. İstersen sağ tık → **Kısayol oluştur** ile masaüstüne kısayol koyabilirsin.
 3. **İlk açılışta** gerekenler kendiliğinden kurulur: [uv](https://github.com/astral-sh/uv), Python 3.12, [yt-dlp](https://github.com/yt-dlp/yt-dlp), ffmpeg ve deno. Bu birkaç dakika sürer ve bir pencere açılır. Sonraki açılışlarda pencere açılmaz, doğrudan tarayıcı açılır.
 
 Bilgisayarında Python kurulu olması gerekmez. Mevcut Python kurulumuna da dokunulmaz; her şey klasördeki `.venv` içine kurulur.
@@ -40,12 +41,12 @@ Bilgisayarında Python kurulu olması gerekmez. Mevcut Python kurulumuna da doku
 
 Uygulama App Store'dan ya da imzalı bir yayıncıdan gelmediği için işletim sistemi ilk seferde uyarı verebilir:
 
-- **Mac:** **Sistem Ayarları → Gizlilik ve Güvenlik** sayfasının en altına in ve "YT İndirici" satırındaki **Yine de Aç** düğmesine bas. Eski macOS sürümlerinde uygulamaya sağ tıkla → **Aç** demen yeterli.
+- **Mac:** **Sistem Ayarları → Gizlilik ve Güvenlik** sayfasının en altına in ve "Web İndirici" satırındaki **Yine de Aç** düğmesine bas. Eski macOS sürümlerinde uygulamaya sağ tıkla → **Aç** demen yeterli.
 - **Windows:** SmartScreen uyarısında **Ek bilgi → Yine de çalıştır**'a tıkla. Güvenlik duvarı izin isterse **İptal**'e basabilirsin, uygulama yine çalışır.
 
 ## Kullanım
 
-1. YouTube bağlantısını yapıştır. Video bilgisi kendiliğinden gelir.
+1. YouTube veya TikTok bağlantısını yapıştır. Video bilgisi kendiliğinden gelir.
 2. **MP4** (video) ya da **MP3** (ses) seç, sonra kaliteyi seç.
 3. **Tamamı** ya da **Belirli kısım** seç. Belirli kısım için başlangıç ve bitiş zamanını gir.
 4. **İndir**'e bas. Dosya tarayıcının İndirilenler klasörüne gelir. Bir kopyası da uygulama klasöründeki `indirilenler/` içine kaydedilir.
@@ -86,7 +87,7 @@ Notlar:
 ## Nasıl çalışır
 
 ```
-Tarayıcı  ──►  app.py (bu bilgisayarda, yerel web sunucusu)  ──►  yt-dlp  ──►  YouTube
+Tarayıcı  ──►  app.py (bu bilgisayarda, yerel web sunucusu)  ──►  yt-dlp  ──►  YouTube / TikTok
                                                                   └─►  ffmpeg (MP3'e dönüştürme, kesme)
 ```
 
@@ -102,8 +103,8 @@ Tarayıcı  ──►  app.py (bu bilgisayarda, yerel web sunucusu)  ──►  
 | `index.html` | Arayüz |
 | `ayarlar.json` | Alan adı ayarı |
 | `requirements.txt` | Python bağımlılıkları |
-| `YT İndirici.app` | Mac başlatıcısı (pencere açmadan çalışır). Kaynak kodu `mac-baslatici.applescript` dosyasında. |
-| `YT İndirici.vbs` | Windows başlatıcısı (pencere açmadan çalışır) |
+| `Web İndirici.app` | Mac başlatıcısı (pencere açmadan çalışır). Kaynak kodu `mac-baslatici.applescript` dosyasında. |
+| `Web İndirici.vbs` | Windows başlatıcısı (pencere açmadan çalışır) |
 | `calistir.sh` | Mac'te kurulum, güncelleme ve başlatma betiği |
 | `Baslat (Mac).command`, `Baslat (Windows).bat` | Uygulamayı görünür bir pencerede başlatır. Sorun giderirken hata mesajını görmek için kullanılır. |
 | `site-icin/ytindir-yonlendirme-kur.sh` | `etenoz.com/ytindir` yönlendirmesini sunucuya kuran betik |
@@ -111,7 +112,7 @@ Tarayıcı  ──►  app.py (bu bilgisayarda, yerel web sunucusu)  ──►  
 Mac başlatıcısını yeniden derlemek için:
 
 ```bash
-osacompile -o "YT İndirici.app" mac-baslatici.applescript
+osacompile -o "Web İndirici.app" mac-baslatici.applescript
 ```
 
 Geliştirme sırasında doğrudan çalıştırmak için (tarayıcı açılmasın istersen `NO_BROWSER=1`, farklı port için `PORT=...` kullan):
@@ -128,4 +129,4 @@ Geliştirme sırasında doğrudan çalıştırmak için (tarayıcı açılmasın
 
 ---
 
-Kişisel kullanım içindir. Yalnızca indirme hakkın olan içerikleri indir ve [YouTube Hizmet Şartları](https://www.youtube.com/t/terms)'nı göz önünde bulundur.
+Kişisel kullanım içindir. Yalnızca indirme hakkın olan içerikleri indir ve [YouTube Hizmet Şartları](https://www.youtube.com/t/terms) ile [TikTok Hizmet Şartları](https://www.tiktok.com/legal/terms-of-service)'nı göz önünde bulundur.
