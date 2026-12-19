@@ -1,4 +1,4 @@
-"""Web İndirici — YouTube, TikTok ve X (Twitter) videolarını MP3/MP4 olarak (tamamını veya bir kısmını) indiren yerel web uygulaması.
+"""Web İndirici — YouTube, TikTok, X (Twitter) ve Instagram videolarını MP3/MP4 olarak (tamamını veya bir kısmını) indiren yerel web uygulaması.
 
 Sadece bu bilgisayarda çalışır. ayarlar.json'da alan adı (ör. indir.siten.com) tanımlıysa o adresten açılır.
 Kişisel kullanım içindir.
@@ -91,16 +91,26 @@ PLATFORMS = {
     "youtube": ("youtube.com", "youtu.be", "youtube-nocookie.com"),
     "tiktok": ("tiktok.com",),
     "x": ("x.com", "twitter.com"),
+    "instagram": ("instagram.com", "instagr.am"),
 }
 
 
 def platform(url):
-    """Bağlantının hangi siteden olduğu: 'youtube', 'tiktok', 'x' ya da 'other' (yt-dlp'nin desteklediği başka bir site)."""
+    """Bağlantının hangi siteden olduğu: 'youtube', 'tiktok', 'x', 'instagram' ya da 'other' (yt-dlp'nin desteklediği başka bir site)."""
     host = (urlsplit(url if "//" in url else "//" + url).hostname or "").lower()
     for name, domains in PLATFORMS.items():
         if any(host == d or host.endswith("." + d) for d in domains):
             return name
     return "other"
+
+
+def parse_item(value):
+    """Çoklu gönderide indirilecek öğenin sırası (1, 2, …). Geçersizse None."""
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return None
+    return n if 1 <= n <= 100 else None
 
 
 def is_tiktok(url):
@@ -115,15 +125,51 @@ def base_opts():
     return opts
 
 
+def clean_error(e):
+    """yt-dlp hatasını kullanıcının anlayacağı bir mesaja çevirir."""
+    msg = re.sub(r"\x1b\[[0-9;]*m", "", str(e)).replace("ERROR: ", "")
+    low = msg.lower()
+    if "you need to log in" in low or "login required" in low or "locked behind the login" in low:
+        return ("Bu içerik giriş gerektiriyor (gizli hesap, hikaye ya da yaş sınırlı içerik). "
+                "Şimdilik yalnızca herkese açık içerikler indirilebiliyor.")
+    if "rate-limit" in low or "rate limit" in low or "http error 429" in low:
+        return "Site şu an çok fazla istek aldığını söylüyor. Birkaç dakika sonra tekrar dene."
+    if "no video formats found" in low or "there is no video in this post" in low:
+        return "Bu bağlantıda indirilebilecek bir video yok (yalnızca fotoğraf olabilir)."
+    if "unable to obtain file audio codec" in low:
+        return "Bu videoda ses yok, MP3 olarak indirilemez."
+    if "unsupported url" in low:
+        return "Bu site ya da bağlantı türü desteklenmiyor."
+    return msg
+
+
+def first_video_item(raw):
+    """Instagram'ın çoklu gönderisinde fotoğraflar da (görüntüsüz) öğe olarak gelir: ilk videonun sırasını bul."""
+    entries = list(raw.get("entries") or [])
+    for i, e in enumerate(entries, start=1):
+        if e and (e.get("formats") or e.get("url")):
+            return i, entries
+    raise ValueError("Bu gönderide video yok, yalnızca fotoğraf var.")
+
+
 def get_info(url):
+    count = item = None
     with yt_dlp.YoutubeDL(base_opts()) as ydl:
-        info = ydl.extract_info(url, download=False)
-    count = None
+        if platform(url) == "instagram":
+            raw = ydl.extract_info(url, download=False, process=False)
+            if raw.get("_type") == "playlist":
+                item, entries = first_video_item(raw)
+                count = len(entries)
+                raw["entries"] = entries
+                ydl.params["playlist_items"] = str(item)
+            info = ydl.process_ie_result(raw, download=False)
+        else:
+            info = ydl.extract_info(url, download=False)
     if info.get("_type") == "playlist":
         entries = [e for e in info.get("entries") or [] if e]
         if not entries:
             raise ValueError("Bu bağlantıda indirilebilecek bir video bulunamadı.")
-        count = info.get("playlist_count") or None
+        count = count or info.get("playlist_count") or None
         info = entries[0]
     heights = sorted({f.get("height") for f in info.get("formats", []) if f.get("height")}, reverse=True)
     return {
@@ -134,6 +180,7 @@ def get_info(url):
         "heights": heights,
         "source": platform(url),
         "video_count": count,
+        "item": item,
     }
 
 
@@ -142,7 +189,7 @@ def update_job(job_id, **kw):
         JOBS[job_id].update(kw)
 
 
-def run_job(job_id, url, fmt, quality, start, end):
+def run_job(job_id, url, fmt, quality, start, end, item=None):
     def progress_hook(d):
         if d["status"] == "downloading":
             total = d.get("total_bytes") or d.get("total_bytes_estimate")
@@ -162,6 +209,8 @@ def run_job(job_id, url, fmt, quality, start, end):
         "progress_hooks": [progress_hook],
         "postprocessor_hooks": [pp_hook],
     })
+    if item:  # çoklu gönderide bilgi alınırken seçilen öğe (ör. Instagram'da ilk video)
+        opts["playlist_items"] = str(item)
 
     if fmt == "mp3":
         # TikTok'un ayrı "audio" kaydı paylaşıma eklenen müzik; videonun kendi sesi için videolu biçimi al.
@@ -203,8 +252,9 @@ def run_job(job_id, url, fmt, quality, start, end):
         nice = f.name.replace(f"-{job_id}", "")
         update_job(job_id, status="done", percent=100, file=f.name, filename=nice)
     except Exception as e:  # noqa: BLE001
-        msg = re.sub(r"\x1b\[[0-9;]*m", "", str(e)).replace("ERROR: ", "")
-        update_job(job_id, status="error", error=msg)
+        for leftover in DOWNLOADS.glob(f"*-{job_id}.*"):  # yarım kalan dosyaları temizle
+            leftover.unlink(missing_ok=True)
+        update_job(job_id, status="error", error=clean_error(e))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -320,14 +370,13 @@ class Handler(BaseHTTPRequestHandler):
                 with JOBS_LOCK:
                     JOBS[job_id] = {"status": "starting", "percent": 0, "created": time.time()}
                 threading.Thread(target=run_job, daemon=True,
-                                 args=(job_id, url, fmt, data.get("quality"), start, end)).start()
+                                 args=(job_id, url, fmt, data.get("quality"), start, end, parse_item(data.get("item")))).start()
                 return self.send_json({"job": job_id})
             self.send_json({"error": "Bulunamadı"}, 404)
         except ValueError as e:
             self.send_json({"error": str(e)}, 400)
         except Exception as e:  # noqa: BLE001
-            msg = re.sub(r"\x1b\[[0-9;]*m", "", str(e)).replace("ERROR: ", "")
-            self.send_json({"error": msg}, 500)
+            self.send_json({"error": clean_error(e)}, 500)
 
 
 def make_url(port):

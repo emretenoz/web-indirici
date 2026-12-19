@@ -60,12 +60,12 @@
     <h1>Web İndirici</h1>
     <button id="quit" class="ghost" title="Uygulamayı arka planda kapatır">Uygulamayı kapat</button>
   </div>
-  <p class="sub">YouTube, TikTok veya X (Twitter) videosunu MP3 veya MP4 olarak indir — tamamını ya da istediğin bir kısmını.</p>
+  <p class="sub">YouTube, TikTok, X (Twitter) veya Instagram videosunu MP3 veya MP4 olarak indir — tamamını ya da istediğin bir kısmını.</p>
 
   <div class="card">
-    <label for="url">YouTube, TikTok veya X bağlantısı</label>
+    <label for="url">YouTube, TikTok, X veya Instagram bağlantısı</label>
     <div class="row">
-      <input id="url" placeholder="https://www.youtube.com/watch?v=…, https://www.tiktok.com/… ya da https://x.com/…" autocomplete="off">
+      <input id="url" placeholder="YouTube, TikTok, X ya da Instagram bağlantısını yapıştır" autocomplete="off">
       <button id="fetch" style="flex:0 0 auto">Getir</button>
     </div>
     <div id="fetchStatus" class="status hint"></div>
@@ -151,7 +151,8 @@ function seg(el, cb) {
 function fillQuality() {
   const q = $("quality");
   q.innerHTML = "";
-  const heights = info && info.source === "tiktok" ? [] // TikTok'ta yalnızca "En iyi"
+  // TikTok ve Instagram'da videolar dikey; "720p" gibi sınırlar yanıltıcı olduğu için yalnızca "En iyi".
+  const heights = info && ["tiktok", "instagram"].includes(info.source) ? []
     : [2160, 1440, 1080, 720, 480, 360].filter(h => !info || info.heights.some(x => x >= h));
   const opts = fmt === "mp3"
     ? [["320", "320 kbps (en iyi)"], ["192", "192 kbps"], ["128", "128 kbps (küçük dosya)"]]
@@ -197,14 +198,16 @@ $("fetch").addEventListener("click", async () => {
   const url = $("url").value.trim(); if (!url) return;
   $("fetch").disabled = true; $("fetchStatus").className = "status hint"; $("fetchStatus").textContent = "Video bilgisi alınıyor…";
   try {
-    info = await api("/api/info", { url });
-    $("title").textContent = info.title; $("channel").textContent = `${info.channel || ""} · ${fmtTime(info.duration || 0)}`;
+    info = await api("/api/info", { url }); info.url = url;
+    $("title").textContent = info.title; $("channel").textContent = [info.channel, info.duration ? fmtTime(info.duration) : "süre bilinmiyor"].filter(Boolean).join(" · ");
     $("thumb").src = info.thumbnail || "";
     $("end").placeholder = fmtTime(info.duration || 10);
     fillQuality();
     $("opts").classList.remove("hidden"); $("progress").classList.add("hidden");
-    $("fetchStatus").textContent = info.video_count > 1
-      ? `Bu gönderide ${info.video_count} video var; ilki indirilecek. Başka birini istersen bağlantının sonuna /video/2 gibi ekle.` : "";
+    $("fetchStatus").textContent = !(info.video_count > 1) ? ""
+      : info.source === "instagram"
+        ? `Bu gönderide ${info.video_count} öğe var; ilk video (${info.item}. öğe) indirilecek.`
+        : `Bu gönderide ${info.video_count} video var; ilki indirilecek. Başka birini istersen bağlantının sonuna /video/2 gibi ekle.`;
     const id = info.source === "youtube" ? videoId(url) : null;
     showPlayer(info.source === "youtube");
     if (id) loadPlayer(id);
@@ -216,6 +219,7 @@ $("url").addEventListener("paste", () => setTimeout(() => $("fetch").click(), 50
 
 $("go").addEventListener("click", async () => {
   const body = { url: $("url").value.trim(), format: fmt, quality: $("quality").value };
+  if (info && info.item && info.url === body.url) body.item = info.item;
   if (range === "part") { body.start = $("start").value; body.end = $("end").value; }
   $("go").disabled = true; $("progress").classList.remove("hidden"); $("dlLink").classList.add("hidden");
   $("barFill").style.width = "0"; setStatus("Başlatılıyor…");
