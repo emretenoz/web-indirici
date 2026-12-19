@@ -311,25 +311,52 @@ def clean_error(e, url=""):
     return msg
 
 
-def first_video_item(raw):
-    """Instagram'ın çoklu gönderisinde fotoğraflar da (görüntüsüz) öğe olarak gelir: ilk videonun sırasını bul."""
-    entries = list(raw.get("entries") or [])
-    for i, e in enumerate(entries, start=1):
-        if e and (e.get("formats") or e.get("url")):
-            return i, entries
-    raise ValueError("Bu gönderide video yok, yalnızca fotoğraf var.")
+# Bir bağlantıda birden fazla öğe olabilen platformlar (Instagram çoklu gönderisi/hikayeler, X çoklu video).
+# Bunlarda öğelerin hepsi tek istekte geliyor; kullanıcıya liste gösterilip hangisinin indirileceği seçtiriliyor.
+MULTI_ITEM_PLATFORMS = {"instagram", "x"}
+
+
+def is_video_entry(entry):
+    """Instagram'ın çoklu gönderisinde fotoğraflar da öğe olarak gelir ama görüntü kaydı (format) içermez."""
+    return bool(entry and (entry.get("formats") or entry.get("url")))
+
+
+def entry_heights(entry):
+    return sorted({f.get("height") for f in entry.get("formats") or [] if f.get("height")}, reverse=True)
+
+
+def entry_thumbnail(entry):
+    if entry.get("thumbnail"):
+        return entry["thumbnail"]
+    thumbs = [t for t in entry.get("thumbnails") or [] if t.get("url")]
+    if not thumbs:
+        return None
+    return max(thumbs, key=lambda t: (t.get("width") or 0) * (t.get("height") or 0))["url"]
+
+
+def describe_items(entries):
+    return [{
+        "index": i,
+        "video": is_video_entry(e),
+        "thumbnail": entry_thumbnail(e or {}),
+        "duration": (e or {}).get("duration"),
+        "heights": entry_heights(e or {}),
+    } for i, e in enumerate(entries, start=1)]
 
 
 def get_info(url):
-    count = item = None
+    items = item = None
     with open_ydl(base_opts(url)) as ydl:
-        if platform(url) == "instagram":
+        if platform(url) in MULTI_ITEM_PLATFORMS:
             raw = ydl.extract_info(url, download=False, process=False)
             if raw.get("_type") == "playlist":
-                item, entries = first_video_item(raw)
-                count = len(entries)
+                entries = list(raw.get("entries") or [])
+                item = next((i for i, e in enumerate(entries, start=1) if is_video_entry(e)), None)
+                if item is None:
+                    raise ValueError("Bu gönderide video yok, yalnızca fotoğraf var.")
+                items = describe_items(entries)
                 raw["entries"] = entries
-                ydl.params["playlist_items"] = str(item)
+                ydl.params["playlist_items"] = str(item)  # yalnızca seçilen öğe işlensin
             info = ydl.process_ie_result(raw, download=False)
         else:
             info = ydl.extract_info(url, download=False)
@@ -337,18 +364,17 @@ def get_info(url):
         entries = [e for e in info.get("entries") or [] if e]
         if not entries:
             raise ValueError("Bu bağlantıda indirilebilecek bir video bulunamadı.")
-        count = count or info.get("playlist_count") or None
         info = entries[0]
-    heights = sorted({f.get("height") for f in info.get("formats", []) if f.get("height")}, reverse=True)
     return {
         "title": info.get("title"),
         "channel": info.get("channel") or info.get("uploader"),
         "duration": info.get("duration"),
         "thumbnail": info.get("thumbnail"),
-        "heights": heights,
+        "heights": entry_heights(info),
         "source": platform(url),
-        "video_count": count,
+        "video_count": len(items) if items else None,
         "item": item,
+        "items": items if items and len(items) > 1 else None,
     }
 
 
