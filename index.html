@@ -70,12 +70,12 @@
     <h1>Web İndirici</h1>
     <button id="quit" class="ghost" title="Uygulamayı arka planda kapatır">Uygulamayı kapat</button>
   </div>
-  <p class="sub">YouTube, TikTok, X (Twitter) veya Instagram videosunu MP3 veya MP4 olarak indir — tamamını ya da istediğin bir kısmını.</p>
+  <p class="sub">YouTube, TikTok, X (Twitter), Instagram veya Vimeo videosunu ya da SoundCloud parçasını MP3 veya MP4 olarak indir — tamamını ya da istediğin bir kısmını.</p>
 
   <div class="card">
-    <label for="url">YouTube, TikTok, X veya Instagram bağlantısı</label>
+    <label for="url">Bağlantı</label>
     <div class="row">
-      <input id="url" placeholder="YouTube, TikTok, X ya da Instagram bağlantısını yapıştır" autocomplete="off">
+      <input id="url" placeholder="YouTube, TikTok, X, Instagram, Vimeo ya da SoundCloud bağlantısını yapıştır" autocomplete="off">
       <button id="fetch" style="flex:0 0 auto">Getir</button>
     </div>
     <div id="fetchStatus" class="status hint"></div>
@@ -176,7 +176,18 @@ function fillQuality() {
   if (fmt === "mp3") q.value = "192";
 }
 
-seg($("fmt"), v => { fmt = v; fillQuality(); });
+seg($("fmt"), v => { fmt = v; forcedMp3 = false; fillQuality(); });
+
+// SoundCloud gibi yalnızca ses olan sitelerde MP4 seçeneği yok.
+const AUDIO_ONLY = ["soundcloud"];
+let forcedMp3 = false;  // MP3'ü kullanıcı değil, ses-yalnız site seçtirdiyse
+function setFormatChoices() {
+  const audioOnly = AUDIO_ONLY.includes(info.source);
+  const mp4 = $("fmt").querySelector('[data-v="mp4"]');
+  mp4.classList.toggle("hidden", audioOnly);
+  if (audioOnly && fmt !== "mp3") { $("fmt").querySelector('[data-v="mp3"]').click(); forcedMp3 = true; }
+  else if (!audioOnly && forcedMp3) { mp4.click(); forcedMp3 = false; }
+}
 seg($("range"), v => { range = v; $("partBox").classList.toggle("hidden", v !== "part"); });
 
 async function api(path, body) {
@@ -253,6 +264,7 @@ $("fetch").addEventListener("click", async () => {
   try {
     info = await api("/api/info", { url }); info.url = url;
     $("title").textContent = info.title;
+    setFormatChoices();
     showMeta(info.thumbnail, info.duration);
     renderItems();
     $("opts").classList.remove("hidden"); $("progress").classList.add("hidden");

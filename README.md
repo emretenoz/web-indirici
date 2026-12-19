@@ -1,6 +1,6 @@
 # Web İndirici
 
-YouTube, TikTok, X (Twitter) ve Instagram videolarını **MP4** ya da **MP3** olarak indiren, kendi bilgisayarında çalışan küçük bir uygulama. İster videonun tamamını, ister sadece bir kısmını indirebilirsin (örneğin 1:20–1:35 arası).
+YouTube, TikTok, X (Twitter), Instagram ve Vimeo videolarını **MP4** ya da **MP3**, SoundCloud parçalarını **MP3** olarak indiren, kendi bilgisayarında çalışan küçük bir uygulama. İster videonun tamamını, ister sadece bir kısmını indirebilirsin (örneğin 1:20–1:35 arası).
 
 Mac'te de Windows'ta da çalışır. Arayüzü tarayıcıda açılır ama bütün işlem senin bilgisayarında olur. Reklam yok, takip yok, hesap yok.
 
@@ -24,6 +24,8 @@ En son sürümü **[Releases](https://github.com/emretenoz/web-indirici/releases
 - **TikTok:** MP4'te tek seçenek "En iyi"dir. Sayfada oynatıcı yoktur; kısım indirmek için zamanı elle yaz. Gizli hesapların videoları indirilemez.
 - **X (Twitter):** Sayfada oynatıcı yoktur; kısım indirmek için zamanı elle yaz. Bir gönderide birden fazla video varsa küçük resimlerden indirmek istediğini seçebilirsin. Giriş gerektiren (korumalı ya da hassas içerik işaretli) gönderiler indirilemez.
 - **Instagram:** Herkese açık Reels ve gönderilerdeki videolar indirilebilir. MP4'te tek seçenek "En iyi"dir ve sayfada oynatıcı yoktur. Instagram videonun süresini vermediği için süre "bilinmiyor" görünebilir. Birden fazla öğeli gönderide küçük resimlerden indirmek istediğin videoyu seçebilirsin; fotoğraflar listede görünür ama seçilemez. Hikayeler ve gizli hesaplar giriş gerektirir; bunlar için [çerez dosyası ayarını](#instagramda-giriş-gerektiren-içerikler) yapman gerekir.
+- **Vimeo:** Herkese açık videolar ve paylaşım bağlantısı olan liste dışı videolar indirilebilir. Sayfada oynatıcı yoktur; kısım indirmek için zamanı elle yaz. Kopya korumalı (DRM), yalnızca belirli sitelere gömülebilen ve şifreli videolar indirilemez; kanal ve koleksiyon sayfaları da desteklenmez.
+- **SoundCloud:** Parçalar yalnızca MP3 olarak indirilir. SoundCloud sesi yaklaşık 160 kbps verdiği için 192 kbps yeterlidir; 320 kbps dosyayı büyütür ama sesi iyileştirmez. Çalma listesi bağlantısında ilk parça indirilir. Tamamı yalnızca SoundCloud Go/Go+ abonelerine açık parçalar indirilemez (uygulama 30 saniyelik önizlemeyi indirmek yerine bunu söyler).
 - **Belirli kısmı indirme:** Başlangıç ve bitişi saniyesi saniyesine seçebilirsin. Zamanı `1:23`, `83` ya da `1:02:03` gibi yazabilir veya videoyu sayfada oynatıp **Şu an** düğmesine basabilirsin.
 - **Pencere açılmaz:** Çift tıklayınca sadece tarayıcı açılır. Kapatmak için sayfadaki **Uygulamayı kapat** düğmesi var.
 - **Kendiliğinden güncellenir:** Her açılışta yt-dlp güncellenir. YouTube bir değişiklik yaptığında genelde uygulamayı yeniden açmak yeterli olur.

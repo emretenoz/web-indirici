@@ -13,7 +13,7 @@ import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 BASE = Path(__file__).resolve().parent
 DOWNLOADS = BASE / "indirilenler"
@@ -124,16 +124,42 @@ PLATFORMS = {
     "tiktok": ("tiktok.com",),
     "x": ("x.com", "twitter.com"),
     "instagram": ("instagram.com", "instagr.am"),
+    "vimeo": ("vimeo.com",),
+    "soundcloud": ("soundcloud.com", "snd.sc"),
 }
+
+# Yalnızca ses olan platformlar: MP4 seçeneği yok.
+AUDIO_ONLY_PLATFORMS = {"soundcloud"}
+SOUNDCLOUD_PREVIEW_ONLY = ("Bu parçanın yalnızca 30 saniyelik önizlemesi açık; tamamı SoundCloud aboneliği "
+                           "(Go/Go+) gerektiriyor, indirilemez.")
+
+# vimeo.com/123, vimeo.com/123/abcdef (liste dışı), vimeo.com/channels/x/123, vimeo.com/groups/x/videos/123
+VIMEO_VIDEO = re.compile(r"^/(?:channels/[^/]+/|groups/[^/]+/videos/)?(\d+)(?:/([0-9a-f]+))?/?$")
 
 
 def platform(url):
-    """Bağlantının hangi siteden olduğu: 'youtube', 'tiktok', 'x', 'instagram' ya da 'other' (yt-dlp'nin desteklediği başka bir site)."""
+    """Bağlantının hangi siteden olduğu: PLATFORMS'taki adlardan biri ya da 'other' (yt-dlp'nin desteklediği başka bir site)."""
     host = (urlsplit(url if "//" in url else "//" + url).hostname or "").lower()
     for name, domains in PLATFORMS.items():
         if any(host == d or host.endswith("." + d) for d in domains):
             return name
     return "other"
+
+
+def ytdlp_url(url):
+    """yt-dlp'ye verilecek bağlantı. Vimeo'nun video sayfaları yt-dlp'de giriş istiyor; aynı videonun
+    gömülü oynatıcı adresi (player.vimeo.com) girişsiz çalışıyor. https://github.com/yt-dlp/yt-dlp/issues/17631"""
+    if platform(url) != "vimeo":
+        return url
+    parts = urlsplit(url if "//" in url else "//" + url)
+    if (parts.hostname or "").lower() not in ("vimeo.com", "www.vimeo.com"):
+        return url
+    m = VIMEO_VIDEO.match(parts.path)
+    if not m:
+        return url
+    video_id, unlisted_hash = m.groups()
+    unlisted_hash = unlisted_hash or parse_qs(parts.query).get("h", [None])[0]
+    return f"https://player.vimeo.com/video/{video_id}" + (f"?h={unlisted_hash}" if unlisted_hash else "")
 
 
 def parse_item(value):
@@ -306,6 +332,23 @@ def clean_error(e, url=""):
         return "Bu videoda ses yok, MP3 olarak indirilemez."
     if "is not a valid url" in low:
         return "Yapıştırdığın metin bir bağlantı değil. Videonun bağlantısını kopyalayıp yapıştır."
+    if platform(url) == "vimeo":
+        if "web client only works when logged-in" in low:
+            return ("Vimeo bu tür bağlantılar için giriş istiyor. Videonun kendi sayfasının bağlantısını "
+                    "(vimeo.com/123456789 gibi) yapıştır; kanal ve koleksiyon sayfaları indirilemiyor.")
+        if "embed-only video" in low:
+            return ("Bu Vimeo videosu yalnızca gömülü olduğu sitede oynatılabiliyor. Videonun bulunduğu sayfanın "
+                    "bağlantısını yapıştırmayı dene.")
+        if "tls fingerprint" in low or "http error 403" in low:
+            return ("Vimeo bu videonun indirilmesine izin vermedi. Video yalnızca belirli sitelerde oynatılacak "
+                    "şekilde ayarlanmış ya da gizli olabilir.")
+    if platform(url) == "soundcloud" and "requested format is not available" in low:
+        return SOUNDCLOUD_PREVIEW_ONLY
+    if "certificate_verify_failed" in low or "certificate verify failed" in low:
+        return ("Siteye güvenli bağlantı kurulamadı (sertifika doğrulanamadı). Bu genelde sitenin ya da ağın "
+                "geçici bir sorunudur; birkaç dakika sonra tekrar dene.")
+    if "drm protected" in low:
+        return "Bu video DRM ile korunuyor (kopya koruması), indirilemez."
     if "unsupported url" in low:
         return "Bu site ya da bağlantı türü desteklenmiyor."
     return msg
@@ -348,7 +391,7 @@ def get_info(url):
     items = item = None
     with open_ydl(base_opts(url)) as ydl:
         if platform(url) in MULTI_ITEM_PLATFORMS:
-            raw = ydl.extract_info(url, download=False, process=False)
+            raw = ydl.extract_info(ytdlp_url(url), download=False, process=False)
             if raw.get("_type") == "playlist":
                 entries = list(raw.get("entries") or [])
                 item = next((i for i, e in enumerate(entries, start=1) if is_video_entry(e)), None)
@@ -359,12 +402,15 @@ def get_info(url):
                 ydl.params["playlist_items"] = str(item)  # yalnızca seçilen öğe işlensin
             info = ydl.process_ie_result(raw, download=False)
         else:
-            info = ydl.extract_info(url, download=False)
+            info = ydl.extract_info(ytdlp_url(url), download=False)
     if info.get("_type") == "playlist":
         entries = [e for e in info.get("entries") or [] if e]
         if not entries:
             raise ValueError("Bu bağlantıda indirilebilecek bir video bulunamadı.")
         info = entries[0]
+    formats = info.get("formats") or []
+    if platform(url) == "soundcloud" and formats and all("preview" in (f.get("format_id") or "") for f in formats):
+        raise ValueError(SOUNDCLOUD_PREVIEW_ONLY)
     return {
         "title": info.get("title"),
         "channel": info.get("channel") or info.get("uploader"),
@@ -408,13 +454,24 @@ def run_job(job_id, url, fmt, quality, start, end, item=None):
 
     if fmt == "mp3":
         # TikTok'un ayrı "audio" kaydı paylaşıma eklenen müzik; videonun kendi sesi için videolu biçimi al.
-        opts["format"] = "b" if is_tiktok(url) else "bestaudio/best"
+        # Vimeo'nun DASH kayıtları DRM korumalı olabiliyor; önce HLS (m3u8) kayıtlarını dene.
+        opts["format"] = ("b" if is_tiktok(url) else
+                          "ba[protocol^=m3u8]/b[protocol^=m3u8]/bestaudio/best" if platform(url) == "vimeo" else
+                          # SoundCloud'un 30 sn'lik önizleme kayıtlarını hiçbir zaman alma.
+                          "ba[format_id!*=preview]/b[format_id!*=preview]" if platform(url) == "soundcloud" else
+                          "bestaudio/best")
         opts["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3",
                                    "preferredquality": str(quality or "192")}]
     elif platform(url) == "x":
         # X'in "http-*" kayıtları ses ve görüntüyü birlikte içeren hazır H.264 mp4'ler; birleştirme gerekmez.
         h = f"[height<={int(quality)}]" if quality and str(quality).isdigit() else ""
         opts["format"] = f"b{h}[protocol=https]/b{h}/bv*{h}+ba/b"
+        opts["merge_output_format"] = "mp4"
+        opts["postprocessors"] = [{"key": "FFmpegVideoRemuxer", "preferedformat": "mp4"}]
+    elif platform(url) == "vimeo":
+        # DASH kayıtları DRM korumalı olabiliyor; önce HLS'teki H.264 görüntü ve AAC sesi birleştir.
+        h = f"[height<={int(quality)}]" if quality and str(quality).isdigit() else ""
+        opts["format"] = f"bv*{h}[protocol^=m3u8]+ba[protocol^=m3u8]/b{h}[protocol^=m3u8]/bv*{h}+ba/b{h}/b"
         opts["merge_output_format"] = "mp4"
         opts["postprocessors"] = [{"key": "FFmpegVideoRemuxer", "preferedformat": "mp4"}]
     elif is_tiktok(url):
@@ -437,7 +494,7 @@ def run_job(job_id, url, fmt, quality, start, end, item=None):
 
     try:
         with open_ydl(opts) as ydl:
-            ydl.download([url])
+            ydl.download([ytdlp_url(url)])
         files = sorted(DOWNLOADS.glob(f"*-{job_id}.*"), key=lambda p: p.stat().st_mtime, reverse=True)
         files = [f for f in files if f.suffix.lower() in (".mp3", ".mp4")] or files
         if not files:
@@ -558,6 +615,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(get_info(url))
             if self.path == "/api/download":
                 fmt = "mp3" if data.get("format") == "mp3" else "mp4"
+                if fmt == "mp4" and platform(url) in AUDIO_ONLY_PLATFORMS:
+                    return self.send_json({"error": "Bu sitede yalnızca ses var; MP3 olarak indir."}, 400)
                 start, end = parse_time(data.get("start")), parse_time(data.get("end"))
                 if start is not None and end is not None and end <= start:
                     return self.send_json({"error": "Bitiş zamanı başlangıçtan sonra olmalı"}, 400)
