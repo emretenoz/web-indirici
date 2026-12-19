@@ -10,7 +10,7 @@ Mac'te de Windows'ta da çalışır. Arayüzü tarayıcıda açılır ama bütü
 
 ## İndir
 
-En son sürümü **[Releases](https://github.com/emretenoz/yt-indirici/releases/latest)** sayfasından indirebilirsin:
+En son sürümü **[Releases](https://github.com/emretenoz/web-indirici/releases/latest)** sayfasından indirebilirsin:
 
 | Sistem | Dosya |
 |---|---|
