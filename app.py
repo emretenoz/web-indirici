@@ -24,17 +24,18 @@ FALLBACK_PORT = 8765
 def load_settings():
     path = BASE / "ayarlar.json"
     if not path.exists():
-        path.write_text(json.dumps({"alan_adi": ""}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        path.write_text(json.dumps({"alan_adi": "", "instagram_cerez_tarayici": ""}, indent=2, ensure_ascii=False) + "\n",
+                        encoding="utf-8")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001
         data = {}
     domain = str(data.get("alan_adi") or "").strip().lower()
     domain = re.sub(r"^https?://", "", domain).strip("/")
-    return domain
+    return domain, data
 
 
-DOMAIN = load_settings()
+DOMAIN, SETTINGS = load_settings()
 ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]"} | ({DOMAIN} if DOMAIN else set())
 
 # deno (YouTube'un JS doğrulaması için) sanal ortamın bin/Scripts klasöründe; PATH'e ekle.
@@ -42,7 +43,27 @@ _bin = Path(sys.executable).parent
 os.environ["PATH"] = str(_bin) + os.pathsep + os.environ.get("PATH", "")
 
 import yt_dlp  # noqa: E402
+from yt_dlp.cookies import SUPPORTED_BROWSERS, CookieLoadError  # noqa: E402
 from yt_dlp.utils import download_range_func  # noqa: E402
+
+
+def parse_cookie_browser(value):
+    """ayarlar.json'daki instagram_cerez_tarayici: "chrome", "firefox", "safari" … ya da "chrome:Profil 1".
+
+    (yt-dlp'nin cookiesfrombrowser değeri, hata mesajı) döndürür. Boşsa ikisi de None: çerez kullanılmaz.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return None, None
+    name, _, profile = text.partition(":")
+    name = name.strip().lower()
+    if name not in SUPPORTED_BROWSERS:
+        return None, (f"ayarlar.json'daki instagram_cerez_tarayici değeri tanınmadı: \"{text}\". "
+                      f"Şunlardan biri olmalı: {', '.join(sorted(SUPPORTED_BROWSERS))}.")
+    return (name, profile.strip() or None, None, None), None
+
+
+IG_COOKIES, IG_COOKIES_ERROR = parse_cookie_browser(SETTINGS.get("instagram_cerez_tarayici"))
 
 def setup_ffmpeg():
     """imageio-ffmpeg'in getirdiği ffmpeg'i 'ffmpeg' adıyla bir klasöre kopyalar (yt-dlp bu adı arar)."""
@@ -117,21 +138,84 @@ def is_tiktok(url):
     return platform(url) == "tiktok"
 
 
-def base_opts():
+def base_opts(url):
     # playlist_items: Birden fazla video içeren bir X gönderisi gibi oynatma listesi dönerse yalnızca ilkini al.
     opts = {"quiet": True, "no_warnings": True, "noplaylist": True, "playlist_items": "1", "windowsfilenames": True}
     if FFMPEG:
         opts["ffmpeg_location"] = FFMPEG
+    if platform(url) == "instagram":  # tarayıcı çerezleri yalnızca Instagram bağlantılarında
+        if IG_COOKIES_ERROR:
+            raise ValueError(IG_COOKIES_ERROR)
+        if IG_COOKIES:
+            opts["cookiesfrombrowser"] = IG_COOKIES
     return opts
 
 
-def clean_error(e):
+def is_instagram_cookie(cookie):
+    domain = cookie.domain.lstrip(".").lower()
+    return domain == "instagram.com" or domain.endswith(".instagram.com")
+
+
+def open_ydl(opts):
+    """YoutubeDL'i açar. Tarayıcı çerezleri yüklendiyse instagram.com dışındakileri hemen atar:
+    başka sitelerin oturumları uygulamanın belleğinde bile kalmasın, hiçbir isteğe eklenmesin."""
+    ydl = yt_dlp.YoutubeDL(opts)
+    try:
+        if opts.get("cookiesfrombrowser"):
+            jar = ydl.cookiejar
+            for cookie in [c for c in jar if not is_instagram_cookie(c)]:
+                jar.clear(cookie.domain, cookie.path, cookie.name)
+    except BaseException:
+        ydl.close()
+        raise
+    return ydl
+
+
+def find_cause(e, kind):
+    """Hata zincirinde (yt-dlp hataları sararak yeniden fırlatıyor) belirli türde bir hata arar."""
+    seen = set()
+    while e is not None and id(e) not in seen:
+        seen.add(id(e))
+        if isinstance(e, kind):
+            return e
+        exc_info = getattr(e, "exc_info", None)
+        inner = exc_info[1] if isinstance(exc_info, tuple) and len(exc_info) > 1 else None
+        e = inner or e.__cause__ or e.__context__
+    return None
+
+
+def cookie_error_message(e):
+    cause = e.__cause__ or e.__context__ or e
+    detail = re.sub(r"\x1b\[[0-9;]*m", "", str(cause)).replace("ERROR: ", "")
+    browser = IG_COOKIES[0] if IG_COOKIES else "tarayıcı"
+    hint = {
+        "safari": "Safari çerezlerini okumak için uygulamaya Tam Disk Erişimi vermen gerekiyor (README'ye bak).",
+        "chrome": ("Mac'te Anahtar Zinciri izin penceresinde \"Her Zaman İzin Ver\"e bas. "
+                   "Windows'ta Chrome çerezleri okunamayabiliyor; orada Firefox'u dene."),
+    }.get(browser, "Tarayıcıyı kapatıp tekrar dene.")
+    return f"{browser.capitalize()} çerezleri okunamadı ({detail}). {hint}"
+
+
+def clean_error(e, url=""):
     """yt-dlp hatasını kullanıcının anlayacağı bir mesaja çevirir."""
+    if cookie_err := find_cause(e, CookieLoadError):
+        return cookie_error_message(cookie_err)
     msg = re.sub(r"\x1b\[[0-9;]*m", "", str(e)).replace("ERROR: ", "")
     low = msg.lower()
     if "you need to log in" in low or "login required" in low or "locked behind the login" in low:
+        if platform(url) == "instagram" and IG_COOKIES:
+            return (f"Instagram bu içerik için girişi kabul etmedi. {IG_COOKIES[0].capitalize()} tarayıcısında "
+                    "Instagram'a giriş yapmış olduğundan ve hesabının bu içeriği görebildiğinden emin ol.")
+        if platform(url) == "instagram":
+            return ("Bu içerik giriş gerektiriyor (gizli hesap ya da hikaye). Instagram'a giriş yaptığın tarayıcının "
+                    "çerezlerini kullanmak için ayarlar.json'daki instagram_cerez_tarayici ayarını doldurup "
+                    "uygulamayı yeniden aç (README'ye bak).")
         return ("Bu içerik giriş gerektiriyor (gizli hesap, hikaye ya da yaş sınırlı içerik). "
-                "Şimdilik yalnızca herkese açık içerikler indirilebiliyor.")
+                "Yalnızca herkese açık içerikler indirilebiliyor.")
+    if platform(url) == "instagram" and IG_COOKIES and "failed to parse json" in low:
+        # Geçersiz/süresi dolmuş bir oturum çereziyle Instagram boş yanıt döndürüyor.
+        return (f"Instagram, {IG_COOKIES[0].capitalize()} tarayıcısındaki oturumu kabul etmedi; oturumun süresi "
+                "dolmuş olabilir. Tarayıcıda Instagram'ı açıp yeniden giriş yap ya da ayarı boşaltıp uygulamayı yeniden aç.")
     if "rate-limit" in low or "rate limit" in low or "http error 429" in low:
         return "Site şu an çok fazla istek aldığını söylüyor. Birkaç dakika sonra tekrar dene."
     if "no video formats found" in low or "there is no video in this post" in low:
@@ -154,7 +238,7 @@ def first_video_item(raw):
 
 def get_info(url):
     count = item = None
-    with yt_dlp.YoutubeDL(base_opts()) as ydl:
+    with open_ydl(base_opts(url)) as ydl:
         if platform(url) == "instagram":
             raw = ydl.extract_info(url, download=False, process=False)
             if raw.get("_type") == "playlist":
@@ -203,7 +287,7 @@ def run_job(job_id, url, fmt, quality, start, end, item=None):
         if d["status"] == "started":
             update_job(job_id, status="processing")
 
-    opts = base_opts()
+    opts = base_opts(url)
     opts.update({
         "outtmpl": str(DOWNLOADS / f"%(title).80s-{job_id}.%(ext)s"),
         "progress_hooks": [progress_hook],
@@ -242,7 +326,7 @@ def run_job(job_id, url, fmt, quality, start, end, item=None):
         opts["force_keyframes_at_cuts"] = True  # kesimin tam istenen saniyeden olması için
 
     try:
-        with yt_dlp.YoutubeDL(opts) as ydl:
+        with open_ydl(opts) as ydl:
             ydl.download([url])
         files = sorted(DOWNLOADS.glob(f"*-{job_id}.*"), key=lambda p: p.stat().st_mtime, reverse=True)
         files = [f for f in files if f.suffix.lower() in (".mp3", ".mp4")] or files
@@ -254,7 +338,7 @@ def run_job(job_id, url, fmt, quality, start, end, item=None):
     except Exception as e:  # noqa: BLE001
         for leftover in DOWNLOADS.glob(f"*-{job_id}.*"):  # yarım kalan dosyaları temizle
             leftover.unlink(missing_ok=True)
-        update_job(job_id, status="error", error=clean_error(e))
+        update_job(job_id, status="error", error=clean_error(e, url))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -350,6 +434,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.same_origin_json():
             return self.send_json({"error": "İzin verilmeyen istek"}, 403)
+        url = ""
         try:
             data = self.read_json()
             if self.path == "/api/quit":
@@ -366,6 +451,7 @@ class Handler(BaseHTTPRequestHandler):
                 start, end = parse_time(data.get("start")), parse_time(data.get("end"))
                 if start is not None and end is not None and end <= start:
                     return self.send_json({"error": "Bitiş zamanı başlangıçtan sonra olmalı"}, 400)
+                base_opts(url)  # ayar hatası varsa iş başlamadan bildir
                 job_id = uuid.uuid4().hex[:8]
                 with JOBS_LOCK:
                     JOBS[job_id] = {"status": "starting", "percent": 0, "created": time.time()}
@@ -376,7 +462,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as e:
             self.send_json({"error": str(e)}, 400)
         except Exception as e:  # noqa: BLE001
-            self.send_json({"error": clean_error(e)}, 500)
+            self.send_json({"error": clean_error(e, url)}, 500)
 
 
 def make_url(port):

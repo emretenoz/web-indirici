@@ -23,7 +23,7 @@ En son sürümü **[Releases](https://github.com/emretenoz/web-indirici/releases
 - **MP3:** 320, 192 veya 128 kbps.
 - **TikTok:** MP4'te tek seçenek "En iyi"dir. Sayfada oynatıcı yoktur; kısım indirmek için zamanı elle yaz. Gizli hesapların videoları indirilemez.
 - **X (Twitter):** Sayfada oynatıcı yoktur; kısım indirmek için zamanı elle yaz. Bir gönderide birden fazla video varsa ilki indirilir; başkası için bağlantının sonuna `/video/2` gibi ekle. Giriş gerektiren (korumalı ya da hassas içerik işaretli) gönderiler indirilemez.
-- **Instagram:** Herkese açık Reels ve gönderilerdeki videolar indirilebilir. MP4'te tek seçenek "En iyi"dir ve sayfada oynatıcı yoktur. Instagram videonun süresini vermediği için süre "bilinmiyor" görünebilir. Birden fazla öğeli gönderide ilk video indirilir (fotoğraflar atlanır). Hikayeler ve gizli hesaplar giriş gerektirdiği için şimdilik indirilemez.
+- **Instagram:** Herkese açık Reels ve gönderilerdeki videolar indirilebilir. MP4'te tek seçenek "En iyi"dir ve sayfada oynatıcı yoktur. Instagram videonun süresini vermediği için süre "bilinmiyor" görünebilir. Birden fazla öğeli gönderide ilk video indirilir (fotoğraflar atlanır). Hikayeler ve gizli hesaplar giriş gerektirir; bunlar için [aşağıdaki ayarı](#instagramda-giriş-gerektiren-içerikler) yapman gerekir.
 - **Belirli kısmı indirme:** Başlangıç ve bitişi saniyesi saniyesine seçebilirsin. Zamanı `1:23`, `83` ya da `1:02:03` gibi yazabilir veya videoyu sayfada oynatıp **Şu an** düğmesine basabilirsin.
 - **Pencere açılmaz:** Çift tıklayınca sadece tarayıcı açılır. Kapatmak için sayfadaki **Uygulamayı kapat** düğmesi var.
 - **Kendiliğinden güncellenir:** Her açılışta yt-dlp güncellenir. YouTube bir değişiklik yaptığında genelde uygulamayı yeniden açmak yeterli olur.
@@ -54,6 +54,36 @@ Uygulama App Store'dan ya da imzalı bir yayıncıdan gelmediği için işletim 
 4. **İndir**'e bas. Dosya tarayıcının İndirilenler klasörüne gelir. Bir kopyası da uygulama klasöründeki `indirilenler/` içine kaydedilir.
 
 Uygulama açıkken tekrar çift tıklarsan ikinci bir kopya açılmaz, sadece tarayıcı sekmesi açılır.
+
+## Instagram'da giriş gerektiren içerikler
+
+Herkese açık Reels ve gönderiler için hiçbir şey yapman gerekmez. Gizli hesapları (takip ettiğin) ya da hikayeleri indirmek için uygulama, Instagram'a giriş yaptığın tarayıcının çerezlerini kullanabilir. Bu özellik varsayılan olarak kapalıdır.
+
+**1.** Instagram'a bir tarayıcıda giriş yap.
+
+**2.** `ayarlar.json` dosyasına o tarayıcının adını yaz:
+
+```json
+{
+  "alan_adi": "",
+  "instagram_cerez_tarayici": "chrome"
+}
+```
+
+Geçerli değerler: `chrome`, `firefox`, `safari`, `edge`, `brave`, `opera`, `vivaldi`, `chromium`, `whale`. Tarayıcıda birden fazla profil varsa `"chrome:Profile 1"` gibi profil adını da yazabilirsin.
+
+**3.** Uygulamayı kapatıp yeniden aç.
+
+Tarayıcıya göre notlar:
+- **Mac'te Chrome, Edge, Brave:** İlk Instagram indirmesinde Anahtar Zinciri izin isteyebilir. **Her Zaman İzin Ver**'e bas.
+- **Mac'te Safari:** Uygulamanın Safari çerezlerini okuyabilmesi için **Sistem Ayarları → Gizlilik ve Güvenlik → Tam Disk Erişimi** listesine `Web İndirici` uygulamasını eklemen gerekir. Uygulamayı `Baslat (Mac).command` ile açıyorsan Terminal'i ekle. Bu adım istemiyorsan Chrome ya da Firefox kullan.
+- **Windows'ta Chrome ve Edge:** Yeni sürümler çerezleri, başka programların okuyamayacağı şekilde şifreliyor; bu yüzden çerezler okunamayabilir. Windows'ta **Firefox** en sorunsuz seçenektir.
+
+Gizlilik ve güvenlik:
+- Çerezler yalnızca **Instagram bağlantılarında** okunur. Tarayıcıdan okunan çerezlerden `instagram.com` dışındakiler hemen atılır; başka sitelerin oturumları hiçbir isteğe eklenmez.
+- Çerezler diske ayrı bir dosya olarak yazılmaz ve bilgisayarından dışarı gönderilmez; yalnızca Instagram'a yapılan isteklerde kullanılır.
+- Instagram otomatik indirmeleri fark ederse hesabını geçici olarak kısıtlayabilir. Çok sayıda indirmeyi art arda yapma.
+- Özelliği kapatmak için değeri tekrar `""` yap ve uygulamayı yeniden aç.
 
 ## Kendi alan adınla açmak
 
@@ -103,7 +133,7 @@ Tarayıcı  ──►  app.py (bu bilgisayarda, yerel web sunucusu)  ──►  
 |---|---|
 | `app.py` | Yerel web sunucusu ve indirme mantığı |
 | `index.html` | Arayüz |
-| `ayarlar.json` | Alan adı ayarı |
+| `ayarlar.json` | Alan adı ve Instagram çerez ayarı |
 | `requirements.txt` | Python bağımlılıkları |
 | `Web İndirici.app` | Mac başlatıcısı (pencere açmadan çalışır). Kaynak kodu `mac-baslatici.applescript` dosyasında. |
 | `Web İndirici.vbs` | Windows başlatıcısı (pencere açmadan çalışır) |
@@ -131,4 +161,4 @@ Geliştirme sırasında doğrudan çalıştırmak için (tarayıcı açılmasın
 
 ---
 
-Kişisel kullanım içindir. Yalnızca indirme hakkın olan içerikleri indir ve [YouTube Hizmet Şartları](https://www.youtube.com/t/terms) , [TikTok Hizmet Şartları](https://www.tiktok.com/legal/terms-of-service), [X Hizmet Şartları](https://x.com/tos) ile [Instagram Kullanım Koşulları](https://help.instagram.com/581066165581870)'nı göz önünde bulundur.
+Kişisel kullanım içindir. Yalnızca indirme hakkın olan içerikleri indir ve [YouTube Hizmet Şartları](https://www.youtube.com/t/terms), [TikTok Hizmet Şartları](https://www.tiktok.com/legal/terms-of-service), [X Hizmet Şartları](https://x.com/tos) ile [Instagram Kullanım Koşulları](https://help.instagram.com/581066165581870)'nı göz önünde bulundur.
