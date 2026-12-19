@@ -24,7 +24,7 @@ FALLBACK_PORT = 8765
 def load_settings():
     path = BASE / "ayarlar.json"
     if not path.exists():
-        path.write_text(json.dumps({"alan_adi": "", "instagram_cerez_tarayici": ""}, indent=2, ensure_ascii=False) + "\n",
+        path.write_text(json.dumps({"alan_adi": "", "instagram_cerez_dosyasi": "", "instagram_cerez_tarayici": ""}, indent=2, ensure_ascii=False) + "\n",
                         encoding="utf-8")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -43,7 +43,8 @@ _bin = Path(sys.executable).parent
 os.environ["PATH"] = str(_bin) + os.pathsep + os.environ.get("PATH", "")
 
 import yt_dlp  # noqa: E402
-from yt_dlp.cookies import SUPPORTED_BROWSERS, CookieLoadError  # noqa: E402
+from yt_dlp.cookies import CHROMIUM_BASED_BROWSERS as CHROMIUM_BROWSERS  # noqa: E402
+from yt_dlp.cookies import SUPPORTED_BROWSERS, CookieLoadError, YoutubeDLCookieJar  # noqa: E402
 from yt_dlp.utils import download_range_func  # noqa: E402
 
 
@@ -63,7 +64,17 @@ def parse_cookie_browser(value):
     return (name, profile.strip() or None, None, None), None
 
 
+def cookie_file_path(value):
+    """ayarlar.json'daki instagram_cerez_dosyasi: cookies.txt biçiminde bir dosya. Göreli yol uygulama klasörüne göre."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    path = Path(os.path.expanduser(text))
+    return path if path.is_absolute() else BASE / path
+
+
 IG_COOKIES, IG_COOKIES_ERROR = parse_cookie_browser(SETTINGS.get("instagram_cerez_tarayici"))
+IG_COOKIE_FILE = cookie_file_path(SETTINGS.get("instagram_cerez_dosyasi"))
 
 def setup_ffmpeg():
     """imageio-ffmpeg'in getirdiği ffmpeg'i 'ffmpeg' adıyla bir klasöre kopyalar (yt-dlp bu adı arar)."""
@@ -143,12 +154,38 @@ def base_opts(url):
     opts = {"quiet": True, "no_warnings": True, "noplaylist": True, "playlist_items": "1", "windowsfilenames": True}
     if FFMPEG:
         opts["ffmpeg_location"] = FFMPEG
-    if platform(url) == "instagram":  # tarayıcı çerezleri yalnızca Instagram bağlantılarında
-        if IG_COOKIES_ERROR:
+    if platform(url) == "instagram":  # çerezler yalnızca Instagram bağlantılarında
+        if IG_COOKIE_FILE:  # dosya tanımlıysa tarayıcı ayarına bakılmaz
+            if not IG_COOKIE_FILE.is_file():
+                raise ValueError(f"Çerez dosyası bulunamadı: {IG_COOKIE_FILE}. README'deki \"Instagram'da giriş "
+                                 "gerektiren içerikler\" adımlarına bak.")
+            opts["_ig_cookie_file"] = str(IG_COOKIE_FILE)  # open_ydl okur; yt-dlp'ye verilmez
+        elif IG_COOKIES_ERROR:
             raise ValueError(IG_COOKIES_ERROR)
-        if IG_COOKIES:
+        elif IG_COOKIES:
             opts["cookiesfrombrowser"] = IG_COOKIES
     return opts
+
+
+def load_instagram_cookies(jar, path):
+    """Çerez dosyasından yalnızca instagram.com çerezlerini jar'a ekler.
+
+    Dosya yt-dlp'ye "cookiefile" olarak verilmiyor: yt-dlp iş bitince o dosyanın üstüne yazıyor. Burada yalnızca okunur.
+    """
+    source = YoutubeDLCookieJar(path)
+    try:
+        source.load()
+    except Exception as err:  # noqa: BLE001
+        raise ValueError(f"Çerez dosyası okunamadı ({err}). Dosyanın cookies.txt (Netscape) biçiminde "
+                         "dışa aktarıldığından emin ol.") from err
+    count = 0
+    for cookie in source:
+        if is_instagram_cookie(cookie):
+            jar.set_cookie(cookie)
+            count += 1
+    if not count:
+        raise ValueError("Çerez dosyasında instagram.com çerezi yok. Dışa aktarırken instagram.com sekmesinde "
+                         "olduğundan emin ol.")
 
 
 def is_instagram_cookie(cookie):
@@ -157,11 +194,14 @@ def is_instagram_cookie(cookie):
 
 
 def open_ydl(opts):
-    """YoutubeDL'i açar. Tarayıcı çerezleri yüklendiyse instagram.com dışındakileri hemen atar:
+    """YoutubeDL'i açar. Instagram çerezleri dosyadan ya da tarayıcıdan geliyorsa instagram.com dışındakileri atar:
     başka sitelerin oturumları uygulamanın belleğinde bile kalmasın, hiçbir isteğe eklenmesin."""
+    cookie_file = opts.pop("_ig_cookie_file", None)
     ydl = yt_dlp.YoutubeDL(opts)
     try:
-        if opts.get("cookiesfrombrowser"):
+        if cookie_file:
+            load_instagram_cookies(ydl.cookiejar, cookie_file)
+        elif opts.get("cookiesfrombrowser"):
             jar = ydl.cookiejar
             for cookie in [c for c in jar if not is_instagram_cookie(c)]:
                 jar.clear(cookie.domain, cookie.path, cookie.name)
@@ -184,16 +224,53 @@ def find_cause(e, kind):
     return None
 
 
+def blocked_by_macos(detail):
+    """yt-dlp klasörü tararken erişim hatalarını yutup "bulunamadı" diyor. Klasöre gerçekten erişebiliyor muyuz?
+
+    Yeni macOS sürümleri başka uygulamaların veri klasörlerini (ör. Chrome'unkini) Tam Disk Erişimi olmadan
+    "Operation not permitted" ile kapatıyor.
+    """
+    m = re.search(r"cookies database in [\"']([^\"']+)[\"']", detail)
+    if sys.platform != "darwin" or not m:
+        return False
+    try:
+        os.listdir(m.group(1))
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
 def cookie_error_message(e):
     cause = e.__cause__ or e.__context__ or e
     detail = re.sub(r"\x1b\[[0-9;]*m", "", str(cause)).replace("ERROR: ", "")
     browser = IG_COOKIES[0] if IG_COOKIES else "tarayıcı"
-    hint = {
-        "safari": "Safari çerezlerini okumak için uygulamaya Tam Disk Erişimi vermen gerekiyor (README'ye bak).",
-        "chrome": ("Mac'te Anahtar Zinciri izin penceresinde \"Her Zaman İzin Ver\"e bas. "
-                   "Windows'ta Chrome çerezleri okunamayabiliyor; orada Firefox'u dene."),
-    }.get(browser, "Tarayıcıyı kapatıp tekrar dene.")
-    return f"{browser.capitalize()} çerezleri okunamadı ({detail}). {hint}"
+    name = browser.capitalize()
+    if blocked_by_macos(detail):
+        return (f"macOS, uygulamanın {name} verilerine erişmesini engelliyor. Sistem Ayarları → Gizlilik ve Güvenlik → "
+                "Tam Disk Erişimi listesine Web İndirici uygulamasını ekle (Baslat (Mac).command ile açıyorsan "
+                "Terminal'i), sonra uygulamayı kapatıp yeniden aç.")
+    if browser == "safari":
+        hint = "Safari çerezlerini okumak için uygulamaya Tam Disk Erişimi vermen gerekiyor (README'ye bak)."
+    elif browser in CHROMIUM_BROWSERS and sys.platform == "darwin":
+        hint = "Anahtar Zinciri izin penceresi çıktıysa \"Her Zaman İzin Ver\"e bas."
+    elif browser in CHROMIUM_BROWSERS and os.name == "nt":
+        hint = "Windows'ta Chrome tabanlı tarayıcıların çerezleri okunamayabiliyor; Firefox'u dene."
+    else:
+        hint = "Tarayıcıyı kapatıp tekrar dene."
+    return f"{name} çerezleri okunamadı ({detail}). {hint}"
+
+
+def ig_session():
+    """Instagram için hangi oturumun kullanıldığı (hata mesajlarında). Çerez ayarı yoksa None."""
+    if IG_COOKIE_FILE:
+        return "çerez dosyasındaki oturumu", ("Tarayıcıda Instagram'a giriş yapıp çerez dosyasını yeniden dışa aktar "
+                                              "ve uygulamayı yeniden aç.")
+    if IG_COOKIES:
+        return (f"{IG_COOKIES[0].capitalize()} tarayıcısındaki oturumu",
+                "Tarayıcıda Instagram'ı açıp yeniden giriş yap ya da ayarı boşaltıp uygulamayı yeniden aç.")
+    return None
 
 
 def clean_error(e, url=""):
@@ -202,26 +279,33 @@ def clean_error(e, url=""):
         return cookie_error_message(cookie_err)
     msg = re.sub(r"\x1b\[[0-9;]*m", "", str(e)).replace("ERROR: ", "")
     low = msg.lower()
-    if "you need to log in" in low or "login required" in low or "locked behind the login" in low:
-        if platform(url) == "instagram" and IG_COOKIES:
-            return (f"Instagram bu içerik için girişi kabul etmedi. {IG_COOKIES[0].capitalize()} tarayıcısında "
-                    "Instagram'a giriş yapmış olduğundan ve hesabının bu içeriği görebildiğinden emin ol.")
+    if ("you need to log in" in low or "login required" in low or "locked behind the login" in low
+            or "only available for registered users" in low):
+        if platform(url) == "instagram" and "/stories/" in url and ig_session():
+            # yt-dlp'nin bilinen hatası: Instagram hikaye isteği HTTP 500 dönüyor, yt-dlp bunu "giriş gerekli" sanıyor.
+            # https://github.com/yt-dlp/yt-dlp/issues/17755
+            return ("Instagram hikayeleri şu an indirilemiyor: bu, indirmeyi yapan yt-dlp'nin bilinen bir hatası, "
+                    "oturumunda bir sorun yok. Düzeltme yayınlanınca uygulama yeniden açıldığında kendiliğinden "
+                    "çalışacak. Gönderiler ve Reels'ler bu hatadan etkilenmiyor.")
+        if platform(url) == "instagram" and (session := ig_session()):
+            return (f"Instagram bu içerik için {session[0]} kabul etmedi. Hesabının bu içeriği görebildiğinden emin "
+                    f"ol; oturumun süresi dolduysa: {session[1]}")
         if platform(url) == "instagram":
-            return ("Bu içerik giriş gerektiriyor (gizli hesap ya da hikaye). Instagram'a giriş yaptığın tarayıcının "
-                    "çerezlerini kullanmak için ayarlar.json'daki instagram_cerez_tarayici ayarını doldurup "
-                    "uygulamayı yeniden aç (README'ye bak).")
+            return ("Bu içerik giriş gerektiriyor (gizli hesap ya da hikaye). Instagram oturumunu kullanmak için "
+                    "ayarlar.json'daki instagram_cerez_dosyasi ayarını doldurup uygulamayı yeniden aç (README'ye bak).")
         return ("Bu içerik giriş gerektiriyor (gizli hesap, hikaye ya da yaş sınırlı içerik). "
                 "Yalnızca herkese açık içerikler indirilebiliyor.")
-    if platform(url) == "instagram" and IG_COOKIES and "failed to parse json" in low:
+    if platform(url) == "instagram" and (session := ig_session()) and "failed to parse json" in low:
         # Geçersiz/süresi dolmuş bir oturum çereziyle Instagram boş yanıt döndürüyor.
-        return (f"Instagram, {IG_COOKIES[0].capitalize()} tarayıcısındaki oturumu kabul etmedi; oturumun süresi "
-                "dolmuş olabilir. Tarayıcıda Instagram'ı açıp yeniden giriş yap ya da ayarı boşaltıp uygulamayı yeniden aç.")
+        return f"Instagram, {session[0]} kabul etmedi; oturumun süresi dolmuş olabilir. {session[1]}"
     if "rate-limit" in low or "rate limit" in low or "http error 429" in low:
         return "Site şu an çok fazla istek aldığını söylüyor. Birkaç dakika sonra tekrar dene."
     if "no video formats found" in low or "there is no video in this post" in low:
         return "Bu bağlantıda indirilebilecek bir video yok (yalnızca fotoğraf olabilir)."
     if "unable to obtain file audio codec" in low:
         return "Bu videoda ses yok, MP3 olarak indirilemez."
+    if "is not a valid url" in low:
+        return "Yapıştırdığın metin bir bağlantı değil. Videonun bağlantısını kopyalayıp yapıştır."
     if "unsupported url" in low:
         return "Bu site ya da bağlantı türü desteklenmiyor."
     return msg

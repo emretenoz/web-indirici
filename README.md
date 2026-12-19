@@ -23,7 +23,7 @@ En son sürümü **[Releases](https://github.com/emretenoz/web-indirici/releases
 - **MP3:** 320, 192 veya 128 kbps.
 - **TikTok:** MP4'te tek seçenek "En iyi"dir. Sayfada oynatıcı yoktur; kısım indirmek için zamanı elle yaz. Gizli hesapların videoları indirilemez.
 - **X (Twitter):** Sayfada oynatıcı yoktur; kısım indirmek için zamanı elle yaz. Bir gönderide birden fazla video varsa ilki indirilir; başkası için bağlantının sonuna `/video/2` gibi ekle. Giriş gerektiren (korumalı ya da hassas içerik işaretli) gönderiler indirilemez.
-- **Instagram:** Herkese açık Reels ve gönderilerdeki videolar indirilebilir. MP4'te tek seçenek "En iyi"dir ve sayfada oynatıcı yoktur. Instagram videonun süresini vermediği için süre "bilinmiyor" görünebilir. Birden fazla öğeli gönderide ilk video indirilir (fotoğraflar atlanır). Hikayeler ve gizli hesaplar giriş gerektirir; bunlar için [aşağıdaki ayarı](#instagramda-giriş-gerektiren-içerikler) yapman gerekir.
+- **Instagram:** Herkese açık Reels ve gönderilerdeki videolar indirilebilir. MP4'te tek seçenek "En iyi"dir ve sayfada oynatıcı yoktur. Instagram videonun süresini vermediği için süre "bilinmiyor" görünebilir. Birden fazla öğeli gönderide ilk video indirilir (fotoğraflar atlanır). Hikayeler ve gizli hesaplar giriş gerektirir; bunlar için [çerez dosyası ayarını](#instagramda-giriş-gerektiren-içerikler) yapman gerekir.
 - **Belirli kısmı indirme:** Başlangıç ve bitişi saniyesi saniyesine seçebilirsin. Zamanı `1:23`, `83` ya da `1:02:03` gibi yazabilir veya videoyu sayfada oynatıp **Şu an** düğmesine basabilirsin.
 - **Pencere açılmaz:** Çift tıklayınca sadece tarayıcı açılır. Kapatmak için sayfadaki **Uygulamayı kapat** düğmesi var.
 - **Kendiliğinden güncellenir:** Her açılışta yt-dlp güncellenir. YouTube bir değişiklik yaptığında genelde uygulamayı yeniden açmak yeterli olur.
@@ -57,33 +57,50 @@ Uygulama açıkken tekrar çift tıklarsan ikinci bir kopya açılmaz, sadece ta
 
 ## Instagram'da giriş gerektiren içerikler
 
-Herkese açık Reels ve gönderiler için hiçbir şey yapman gerekmez. Gizli hesapları (takip ettiğin) ya da hikayeleri indirmek için uygulama, Instagram'a giriş yaptığın tarayıcının çerezlerini kullanabilir. Bu özellik varsayılan olarak kapalıdır.
+Herkese açık Reels ve gönderiler için hiçbir şey yapman gerekmez. Gizli hesapları (takip ettiğin) ya da hikayeleri indirmek için uygulamanın senin Instagram oturumunu kullanması gerekir. Bu özellik varsayılan olarak kapalıdır.
 
-**1.** Instagram'a bir tarayıcıda giriş yap.
+### Önerilen yol: çerez dosyası
 
-**2.** `ayarlar.json` dosyasına o tarayıcının adını yaz:
+**1.** Tarayıcında Instagram'a giriş yap ve instagram.com sekmesini açık tut.
+
+**2.** Instagram çerezlerini `cookies.txt` biçiminde dışa aktaran bir eklenti kur:
+- Chrome, Edge, Brave: **Get cookies.txt LOCALLY**. Adında "LOCALLY" olmayan "Get cookies.txt" eklentisini kurma; zararlı yazılım olduğu bildirilip mağazadan kaldırılmıştı.
+- Firefox: **cookies.txt**.
+
+**3.** instagram.com sekmesindeyken eklentinin simgesine tıkla ve **yalnızca bu sitenin** çerezlerini dışa aktar. İnen dosyayı uygulama klasörüne `instagram-cerezleri.txt` adıyla taşı.
+
+**4.** `ayarlar.json` dosyasına dosyanın adını yaz:
 
 ```json
 {
   "alan_adi": "",
-  "instagram_cerez_tarayici": "chrome"
+  "instagram_cerez_dosyasi": "instagram-cerezleri.txt",
+  "instagram_cerez_tarayici": ""
 }
 ```
 
-Geçerli değerler: `chrome`, `firefox`, `safari`, `edge`, `brave`, `opera`, `vivaldi`, `chromium`, `whale`. Tarayıcıda birden fazla profil varsa `"chrome:Profile 1"` gibi profil adını da yazabilirsin.
+Dosyayı başka bir yerde tutmak istersen tam yolunu da yazabilirsin, örneğin `"~/Belgeler/instagram-cerezleri.txt"`.
 
-**3.** Uygulamayı kapatıp yeniden aç.
+**5.** Uygulamayı kapatıp yeniden aç.
 
-Tarayıcıya göre notlar:
-- **Mac'te Chrome, Edge, Brave:** İlk Instagram indirmesinde Anahtar Zinciri izin isteyebilir. **Her Zaman İzin Ver**'e bas.
-- **Mac'te Safari:** Uygulamanın Safari çerezlerini okuyabilmesi için **Sistem Ayarları → Gizlilik ve Güvenlik → Tam Disk Erişimi** listesine `Web İndirici` uygulamasını eklemen gerekir. Uygulamayı `Baslat (Mac).command` ile açıyorsan Terminal'i ekle. Bu adım istemiyorsan Chrome ya da Firefox kullan.
-- **Windows'ta Chrome ve Edge:** Yeni sürümler çerezleri, başka programların okuyamayacağı şekilde şifreliyor; bu yüzden çerezler okunamayabilir. Windows'ta **Firefox** en sorunsuz seçenektir.
+Instagram oturumu zamanla sona erer. "Oturumu kabul etmedi" hatası alırsan 3. adımı tekrarla.
 
-Gizlilik ve güvenlik:
-- Çerezler yalnızca **Instagram bağlantılarında** okunur. Tarayıcıdan okunan çerezlerden `instagram.com` dışındakiler hemen atılır; başka sitelerin oturumları hiçbir isteğe eklenmez.
-- Çerezler diske ayrı bir dosya olarak yazılmaz ve bilgisayarından dışarı gönderilmez; yalnızca Instagram'a yapılan isteklerde kullanılır.
+> **Not:** Instagram hikayeleri şu an indirilemiyor. Bu, yt-dlp'nin bilinen bir hatası ([yt-dlp#17755](https://github.com/yt-dlp/yt-dlp/issues/17755)); uygulama her açılışta yt-dlp'yi güncellediği için düzeltme yayınlanınca kendiliğinden çalışacak. Gizli hesapların gönderileri ve Reels'leri bundan etkilenmez.
+
+### Alternatif: çerezleri doğrudan tarayıcıdan okumak
+
+`instagram_cerez_dosyasi` boşsa ve `instagram_cerez_tarayici` alanına bir tarayıcı adı yazılmışsa (`chrome`, `firefox`, `safari`, `edge`, `brave`, `opera`, `vivaldi`, `chromium`, `whale`; birden fazla profil için `"chrome:Profile 1"`), uygulama çerezleri her indirmede doğrudan o tarayıcıdan okur. Ancak:
+- **Yeni macOS sürümleri** başka uygulamaların verilerini koruyor ve bu yöntemi genellikle engelliyor. Uygulama imzalı bir Apple geliştirici uygulaması olmadığı için Tam Disk Erişimi vermek de işe yaramayabiliyor. Mac'te çerez dosyası yolunu kullan.
+- **Windows'ta Chrome ve Edge** çerezleri başka programların okuyamayacağı şekilde şifreliyor. Windows'ta bu yöntem için Firefox daha sorunsuzdur.
+
+### Gizlilik ve güvenlik
+
+- **Çerez dosyası senin Instagram oturumundur.** Dosyaya sahip olan herkes hesabına giriş yapabilir. Kimseyle paylaşma; işin bitince silebilirsin. Tarayıcıda Instagram'dan çıkış yapmak bu dosyadaki oturumu da geçersiz kılar.
+- `instagram-cerezleri.txt` ve adında `cookies` geçen `.txt` dosyaları `.gitignore`'da, yani yanlışlıkla depoya girmez.
+- Çerezler yalnızca **Instagram bağlantılarında** kullanılır. Dosyada ya da tarayıcıda başka sitelere ait çerezler varsa `instagram.com` dışındakiler hemen atılır ve hiçbir isteğe eklenmez.
+- Uygulama çerez dosyasını yalnızca okur, hiçbir zaman üstüne yazmaz. Çerezler bilgisayarından yalnızca Instagram'a yapılan isteklerde çıkar.
 - Instagram otomatik indirmeleri fark ederse hesabını geçici olarak kısıtlayabilir. Çok sayıda indirmeyi art arda yapma.
-- Özelliği kapatmak için değeri tekrar `""` yap ve uygulamayı yeniden aç.
+- Özelliği kapatmak için iki ayarı da `""` yap ve uygulamayı yeniden aç.
 
 ## Kendi alan adınla açmak
 

@@ -7,3 +7,6 @@ indirilenler/*
 !indirilenler/.gitkeep
 .yt-indirici.log
 .DS_Store
+# Instagram oturum çerezleri (asla depoya girmemeli)
+instagram-cerezleri.txt
+*cookies*.txt
