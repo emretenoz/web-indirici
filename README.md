@@ -1,6 +1,6 @@
 # Web İndirici
 
-YouTube ve TikTok videolarını **MP4** ya da **MP3** olarak indiren, kendi bilgisayarında çalışan küçük bir uygulama. İster videonun tamamını, ister sadece bir kısmını indirebilirsin (örneğin 1:20–1:35 arası).
+YouTube, TikTok ve X (Twitter) videolarını **MP4** ya da **MP3** olarak indiren, kendi bilgisayarında çalışan küçük bir uygulama. İster videonun tamamını, ister sadece bir kısmını indirebilirsin (örneğin 1:20–1:35 arası).
 
 Mac'te de Windows'ta da çalışır. Arayüzü tarayıcıda açılır ama bütün işlem senin bilgisayarında olur. Reklam yok, takip yok, hesap yok.
 
@@ -22,6 +22,7 @@ En son sürümü **[Releases](https://github.com/emretenoz/yt-indirici/releases/
 - **MP4:** En iyi kalite, 2160p, 1440p, 1080p, 720p, 480p veya 360p. Seçenekler videonun desteklediği kalitelere göre listelenir.
 - **MP3:** 320, 192 veya 128 kbps.
 - **TikTok:** MP4'te tek seçenek "En iyi"dir. Sayfada oynatıcı yoktur; kısım indirmek için zamanı elle yaz. Gizli hesapların videoları indirilemez.
+- **X (Twitter):** Sayfada oynatıcı yoktur; kısım indirmek için zamanı elle yaz. Bir gönderide birden fazla video varsa ilki indirilir; başkası için bağlantının sonuna `/video/2` gibi ekle. Giriş gerektiren (korumalı ya da hassas içerik işaretli) gönderiler indirilemez.
 - **Belirli kısmı indirme:** Başlangıç ve bitişi saniyesi saniyesine seçebilirsin. Zamanı `1:23`, `83` ya da `1:02:03` gibi yazabilir veya videoyu sayfada oynatıp **Şu an** düğmesine basabilirsin.
 - **Pencere açılmaz:** Çift tıklayınca sadece tarayıcı açılır. Kapatmak için sayfadaki **Uygulamayı kapat** düğmesi var.
 - **Kendiliğinden güncellenir:** Her açılışta yt-dlp güncellenir. YouTube bir değişiklik yaptığında genelde uygulamayı yeniden açmak yeterli olur.
@@ -46,7 +47,7 @@ Uygulama App Store'dan ya da imzalı bir yayıncıdan gelmediği için işletim 
 
 ## Kullanım
 
-1. YouTube veya TikTok bağlantısını yapıştır. Video bilgisi kendiliğinden gelir.
+1. YouTube, TikTok veya X bağlantısını yapıştır. Video bilgisi kendiliğinden gelir.
 2. **MP4** (video) ya da **MP3** (ses) seç, sonra kaliteyi seç.
 3. **Tamamı** ya da **Belirli kısım** seç. Belirli kısım için başlangıç ve bitiş zamanını gir.
 4. **İndir**'e bas. Dosya tarayıcının İndirilenler klasörüne gelir. Bir kopyası da uygulama klasöründeki `indirilenler/` içine kaydedilir.
@@ -87,7 +88,7 @@ Notlar:
 ## Nasıl çalışır
 
 ```
-Tarayıcı  ──►  app.py (bu bilgisayarda, yerel web sunucusu)  ──►  yt-dlp  ──►  YouTube / TikTok
+Tarayıcı  ──►  app.py (bu bilgisayarda, yerel web sunucusu)  ──►  yt-dlp  ──►  YouTube / TikTok / X
                                                                   └─►  ffmpeg (MP3'e dönüştürme, kesme)
 ```
 
@@ -129,4 +130,4 @@ Geliştirme sırasında doğrudan çalıştırmak için (tarayıcı açılmasın
 
 ---
 
-Kişisel kullanım içindir. Yalnızca indirme hakkın olan içerikleri indir ve [YouTube Hizmet Şartları](https://www.youtube.com/t/terms) ile [TikTok Hizmet Şartları](https://www.tiktok.com/legal/terms-of-service)'nı göz önünde bulundur.
+Kişisel kullanım içindir. Yalnızca indirme hakkın olan içerikleri indir ve [YouTube Hizmet Şartları](https://www.youtube.com/t/terms) , [TikTok Hizmet Şartları](https://www.tiktok.com/legal/terms-of-service) ile [X Hizmet Şartları](https://x.com/tos)'nı göz önünde bulundur.

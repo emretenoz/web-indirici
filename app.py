@@ -1,4 +1,4 @@
-"""Web İndirici — YouTube ve TikTok videolarını MP3/MP4 olarak (tamamını veya bir kısmını) indiren yerel web uygulaması.
+"""Web İndirici — YouTube, TikTok ve X (Twitter) videolarını MP3/MP4 olarak (tamamını veya bir kısmını) indiren yerel web uygulaması.
 
 Sadece bu bilgisayarda çalışır. ayarlar.json'da alan adı (ör. indir.siten.com) tanımlıysa o adresten açılır.
 Kişisel kullanım içindir.
@@ -87,13 +87,29 @@ def parse_time(value):
     return total
 
 
+PLATFORMS = {
+    "youtube": ("youtube.com", "youtu.be", "youtube-nocookie.com"),
+    "tiktok": ("tiktok.com",),
+    "x": ("x.com", "twitter.com"),
+}
+
+
+def platform(url):
+    """Bağlantının hangi siteden olduğu: 'youtube', 'tiktok', 'x' ya da 'other' (yt-dlp'nin desteklediği başka bir site)."""
+    host = (urlsplit(url if "//" in url else "//" + url).hostname or "").lower()
+    for name, domains in PLATFORMS.items():
+        if any(host == d or host.endswith("." + d) for d in domains):
+            return name
+    return "other"
+
+
 def is_tiktok(url):
-    host = urlsplit(url if "//" in url else "//" + url).hostname or ""
-    return host == "tiktok.com" or host.endswith(".tiktok.com")
+    return platform(url) == "tiktok"
 
 
 def base_opts():
-    opts = {"quiet": True, "no_warnings": True, "noplaylist": True, "windowsfilenames": True}
+    # playlist_items: Birden fazla video içeren bir X gönderisi gibi oynatma listesi dönerse yalnızca ilkini al.
+    opts = {"quiet": True, "no_warnings": True, "noplaylist": True, "playlist_items": "1", "windowsfilenames": True}
     if FFMPEG:
         opts["ffmpeg_location"] = FFMPEG
     return opts
@@ -102,6 +118,13 @@ def base_opts():
 def get_info(url):
     with yt_dlp.YoutubeDL(base_opts()) as ydl:
         info = ydl.extract_info(url, download=False)
+    count = None
+    if info.get("_type") == "playlist":
+        entries = [e for e in info.get("entries") or [] if e]
+        if not entries:
+            raise ValueError("Bu bağlantıda indirilebilecek bir video bulunamadı.")
+        count = info.get("playlist_count") or None
+        info = entries[0]
     heights = sorted({f.get("height") for f in info.get("formats", []) if f.get("height")}, reverse=True)
     return {
         "title": info.get("title"),
@@ -109,7 +132,8 @@ def get_info(url):
         "duration": info.get("duration"),
         "thumbnail": info.get("thumbnail"),
         "heights": heights,
-        "source": "tiktok" if is_tiktok(url) else "youtube",
+        "source": platform(url),
+        "video_count": count,
     }
 
 
@@ -144,6 +168,12 @@ def run_job(job_id, url, fmt, quality, start, end):
         opts["format"] = "b" if is_tiktok(url) else "bestaudio/best"
         opts["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3",
                                    "preferredquality": str(quality or "192")}]
+    elif platform(url) == "x":
+        # X'in "http-*" kayıtları ses ve görüntüyü birlikte içeren hazır H.264 mp4'ler; birleştirme gerekmez.
+        h = f"[height<={int(quality)}]" if quality and str(quality).isdigit() else ""
+        opts["format"] = f"b{h}[protocol=https]/b{h}/bv*{h}+ba/b"
+        opts["merge_output_format"] = "mp4"
+        opts["postprocessors"] = [{"key": "FFmpegVideoRemuxer", "preferedformat": "mp4"}]
     elif is_tiktok(url):
         # Dikey videolarda "720p" gibi sınırlar yanıltıcı: en iyisini al, her oynatıcıda açılan H.264'ü tercih et.
         opts["format"] = "b"

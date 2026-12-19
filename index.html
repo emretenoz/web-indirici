@@ -60,12 +60,12 @@
     <h1>Web İndirici</h1>
     <button id="quit" class="ghost" title="Uygulamayı arka planda kapatır">Uygulamayı kapat</button>
   </div>
-  <p class="sub">YouTube veya TikTok videosunu MP3 veya MP4 olarak indir — tamamını ya da istediğin bir kısmını.</p>
+  <p class="sub">YouTube, TikTok veya X (Twitter) videosunu MP3 veya MP4 olarak indir — tamamını ya da istediğin bir kısmını.</p>
 
   <div class="card">
-    <label for="url">YouTube veya TikTok bağlantısı</label>
+    <label for="url">YouTube, TikTok veya X bağlantısı</label>
     <div class="row">
-      <input id="url" placeholder="https://www.youtube.com/watch?v=… ya da https://www.tiktok.com/…" autocomplete="off">
+      <input id="url" placeholder="https://www.youtube.com/watch?v=…, https://www.tiktok.com/… ya da https://x.com/…" autocomplete="off">
       <button id="fetch" style="flex:0 0 auto">Getir</button>
     </div>
     <div id="fetchStatus" class="status hint"></div>
@@ -203,7 +203,8 @@ $("fetch").addEventListener("click", async () => {
     $("end").placeholder = fmtTime(info.duration || 10);
     fillQuality();
     $("opts").classList.remove("hidden"); $("progress").classList.add("hidden");
-    $("fetchStatus").textContent = "";
+    $("fetchStatus").textContent = info.video_count > 1
+      ? `Bu gönderide ${info.video_count} video var; ilki indirilecek. Başka birini istersen bağlantının sonuna /video/2 gibi ekle.` : "";
     const id = info.source === "youtube" ? videoId(url) : null;
     showPlayer(info.source === "youtube");
     if (id) loadPlayer(id);
